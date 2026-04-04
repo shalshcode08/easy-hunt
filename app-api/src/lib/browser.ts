@@ -1,6 +1,7 @@
 import { chromium, Browser, BrowserContext, Page, type Cookie } from "playwright";
 import { addExtra } from "playwright-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
+import Browserbase from "@browserbasehq/sdk";
 import { logger } from "@/lib/logger";
 import { env } from "@/env";
 
@@ -41,34 +42,14 @@ class BrowserPool {
     }
     this.launching = true;
     try {
-      const pw = addExtra(chromium);
-      pw.use(StealthPlugin());
-
-      const launchOptions: Parameters<typeof pw.launch>[0] = {
-        headless: true,
-        args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
-          "--disable-dev-shm-usage",
-          "--disable-blink-features=AutomationControlled",
-        ],
-      };
-
-      if (env.PROXY_SERVER) {
-        launchOptions.proxy = {
-          server: env.PROXY_SERVER,
-          username: env.PROXY_USERNAME,
-          password: env.PROXY_PASSWORD,
-        };
-        logger.info("browser configured with proxy");
-      }
-
-      this.browser = await pw.launch(launchOptions);
+      const bb = new Browserbase({ apiKey: env.BROWSERBASE_API_KEY });
+      const session = await bb.sessions.create({ projectId: env.BROWSERBASE_PROJECT_ID });
+      this.browser = await chromium.connectOverCDP(session.connectUrl);
       this.browser.on("disconnected", () => {
-        logger.warn("browser disconnected — will relaunch on next acquire");
+        logger.warn("browserbase session disconnected — will reconnect on next acquire");
         this.browser = null;
       });
-      logger.info("browser launched");
+      logger.info({ sessionId: session.id }, "browser connected via Browserbase");
     } finally {
       this.launching = false;
       this.launchQueue.forEach((r) => r());

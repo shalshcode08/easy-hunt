@@ -10,9 +10,6 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY src/ ./src/
 COPY drizzle.config.ts tsconfig.json ./
 
-# Install Playwright OS dependencies (requires debian, alpine won't work)
-RUN bunx playwright install --with-deps chromium
-
 ENV NODE_ENV=production
 EXPOSE 3001
 
